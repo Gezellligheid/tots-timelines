@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useLocale, useTranslations } from "next-intl";
 import { Sheet } from "./ui";
@@ -24,9 +24,9 @@ const MINUTES = Array.from({ length: 60 }, (_, i) => pad(i));
 function TimeWheels({ h, m, setH, setM }: { h: number; m: number; setH: (v: number) => void; setM: (v: number) => void }) {
   return (
     <div className="flex items-center gap-2 rounded-[28px] bg-surface p-2 shadow-[var(--shadow)]">
-      <WheelColumn items={HOURS} index={h} onChange={setH} />
+      <WheelColumn items={HOURS} index={h} onChange={setH} loop />
       <span className="text-2xl font-extrabold">:</span>
-      <WheelColumn items={MINUTES} index={m} onChange={setM} />
+      <WheelColumn items={MINUTES} index={m} onChange={setM} loop />
     </div>
   );
 }
@@ -44,7 +44,10 @@ function PickerSheet({ open, onClose, origin, mode, value, min, max, onPick }: {
   const [h, setH] = useState(value.getHours());
   const [mi, setMi] = useState(value.getMinutes());
 
-  useEffect(() => {
+  // Reset during render, not in an effect: the wheels position themselves on mount, so they need the fresh time right away.
+  const [wasOpen, setWasOpen] = useState(false);
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (open) {
       setSel(value);
       setView({ y: value.getFullYear(), m: value.getMonth() });
@@ -52,8 +55,7 @@ function PickerSheet({ open, onClose, origin, mode, value, min, max, onPick }: {
       setH(value.getHours());
       setMi(value.getMinutes());
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }
 
   const first = locale.startsWith("nl") ? 1 : 0; // Monday-first in NL
   const weekdays = useMemo(() => {

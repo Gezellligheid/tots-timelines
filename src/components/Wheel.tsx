@@ -3,19 +3,46 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 
 const ROW = 44;
+const LOOP_ROWS = 180; // minimum spare rows on each side of a looping wheel, more than one fling travels
 
-/** iOS-style snapping wheel. `onUser` fires only for user-driven changes (not the initial positioning). */
-export function WheelColumn({ items, index, onChange, dim }: { items: string[]; index: number; onChange: (i: number) => void; dim?: boolean }) {
+/**
+ * iOS-style snapping wheel. `onChange` fires only for user-driven changes (not the initial positioning).
+ * With `loop` it scrolls endlessly: the items are repeated, and whenever the wheel comes to rest it jumps back
+ * to the identical row in the middle copy, so the ends are never reached.
+ */
+export function WheelColumn({ items, index, onChange, dim, loop }: { items: string[]; index: number; onChange: (i: number) => void; dim?: boolean; loop?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const raf = useRef(0);
+  const idle = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const touching = useRef(false);
   const ready = useRef(false);
+  const len = items.length;
+  const side = loop ? Math.ceil(LOOP_ROWS / len) : 0; // copies before and after the middle one
+  const home = side * len; // first row of the middle copy
+
+  // Moving the scroll position under a finger would fight the gesture, so wait until it is lifted and momentum ends.
+  const recenter = () => {
+    clearTimeout(idle.current);
+    if (!loop) return;
+    idle.current = setTimeout(() => {
+      const el = ref.current;
+      if (!el || touching.current) return;
+      const row = Math.round(el.scrollTop / ROW);
+      const target = home + (row % len);
+      if (row !== target) el.scrollTop = target * ROW;
+    }, 160);
+  };
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    el.scrollTop = index * ROW;
+    el.scrollTop = (home + index) * ROW;
     const id = setTimeout(() => (ready.current = true), 250);
-    return () => clearTimeout(id);
+    return () => {
+      clearTimeout(id);
+      clearTimeout(idle.current);
+      cancelAnimationFrame(raf.current);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -26,30 +53,41 @@ export function WheelColumn({ items, index, onChange, dim }: { items: string[]; 
         ref={ref}
         className="relative h-full snap-y snap-mandatory overflow-y-auto overscroll-contain py-[66px]"
         style={{ maskImage: "linear-gradient(transparent, #000 32%, #000 68%, transparent)", WebkitMaskImage: "linear-gradient(transparent, #000 32%, #000 68%, transparent)" }}
+        onTouchStart={() => { touching.current = true; clearTimeout(idle.current); }}
+        onTouchEnd={() => { touching.current = false; recenter(); }}
+        onTouchCancel={() => { touching.current = false; recenter(); }}
         onScroll={(e) => {
+          recenter();
           if (!ready.current) return;
           const el = e.currentTarget;
           cancelAnimationFrame(raf.current);
           raf.current = requestAnimationFrame(() => {
-            const i = Math.min(items.length - 1, Math.max(0, Math.round(el.scrollTop / ROW)));
+            const row = Math.max(0, Math.round(el.scrollTop / ROW));
+            const i = loop ? row % len : Math.min(len - 1, row);
             if (i !== index) onChange(i);
           });
         }}
       >
-        {items.map((label, i) => (
-          <button
-            key={i}
-            type="button"
-            onClick={() => {
-              ready.current = true;
-              ref.current?.scrollTo({ top: i * ROW, behavior: "smooth" });
-              onChange(i);
-            }}
-            className={`block h-11 w-full snap-center text-xl font-extrabold tabular-nums transition-opacity ${i === index && !dim ? "" : "opacity-40"}`}
-          >
-            {label}
-          </button>
-        ))}
+        {Array.from({ length: len * (side * 2 + 1) }, (_, row) => {
+          const i = row % len;
+          const repeat = row < home || row >= home + len; // repeats are hidden from keyboard and screen readers
+          return (
+            <button
+              key={row}
+              type="button"
+              tabIndex={repeat ? -1 : undefined}
+              aria-hidden={repeat || undefined}
+              onClick={() => {
+                ready.current = true;
+                ref.current?.scrollTo({ top: row * ROW, behavior: "smooth" });
+                onChange(i);
+              }}
+              className={`block h-11 w-full snap-center text-xl font-extrabold tabular-nums transition-opacity ${i === index && !dim ? "" : "opacity-40"}`}
+            >
+              {items[i]}
+            </button>
+          );
+        })}
       </div>
     </div>
   );
