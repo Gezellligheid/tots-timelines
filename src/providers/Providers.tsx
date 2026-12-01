@@ -15,8 +15,8 @@ import { auth, db } from "@/lib/firebase";
 import { setSimulatedOffline } from "@/lib/net";
 import { processPhotoQueue } from "@/lib/media";
 import { applyTheme } from "@/lib/locale";
+import { watchHistory } from "@/lib/history";
 import type { Baby, EventDoc, Reminder, UserDoc } from "@/lib/types";
-import { DAY } from "@/lib/stats";
 
 interface Ctx {
   authReady: boolean;
@@ -45,8 +45,6 @@ interface Ctx {
 
 const AppCtx = createContext<Ctx>(null!);
 export const useApp = () => useContext(AppCtx);
-
-const EVENT_WINDOW_DAYS = 35;
 
 /** Listener error handler: permission-denied is expected while signing out or after a baby is deleted, so stay quiet; anything else is logged with the listener name. */
 const onErr = (label: string) => (e: { code?: string; message?: string }) => {
@@ -169,17 +167,20 @@ export function Providers({ children }: { children: React.ReactNode }) {
     setEventsReady(false);
     if (!babyId || !confirmed[babyId]) return;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
-    const since = Date.now() - EVENT_WINDOW_DAYS * DAY;
     const col = collection(db, "babies", babyId, "events");
     const map = (s: { docs: { id: string; data: () => unknown; metadata: { hasPendingWrites: boolean } }[] }) =>
       s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<EventDoc, "id">), ...(d.metadata.hasPendingWrites ? { pending: true } : {}) }));
-    const u1 = onSnapshot(query(col, where("start", ">=", since), orderBy("start", "desc")), { includeMetadataChanges: true }, (s) => {
-      setEvents(map(s).filter((e) => e.type !== "growth" && e.type !== "moment"));
-      setEventsReady(true);
-    }, (e) => {
-      onErr("events")(e);
-      if (e.code === "permission-denied" && auth.currentUser) retryTimer = setTimeout(() => setRetry((n) => n + 1), 1500);
-    });
+    const u1 = watchHistory(
+      babyId,
+      (s) => {
+        setEvents(map(s).filter((e) => e.type !== "growth" && e.type !== "moment"));
+        setEventsReady(true);
+      },
+      (e) => {
+        onErr("events")(e);
+        if (e.code === "permission-denied" && auth.currentUser) retryTimer = setTimeout(() => setRetry((n) => n + 1), 1500);
+      },
+    );
     const u2 = onSnapshot(
       query(col, where("type", "in", ["growth", "moment"])),
       { includeMetadataChanges: true },

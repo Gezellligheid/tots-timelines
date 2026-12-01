@@ -28,6 +28,21 @@ const inQuiet = (m: number, start: string, end: string) => {
   return a <= b ? m >= a && m < b : m >= a || m < b;
 };
 
+/**
+ * This route runs every minute, so reading everything fresh each time would use up the daily Firestore quota.
+ * Lookups are remembered for a few minutes on the warm server instance, and re-read right before anything is sent.
+ */
+const TTL = 5 * 60000;
+const cache = new Map<string, { at: number; value: Promise<unknown> }>();
+function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < TTL) return hit.value as Promise<T>;
+  const value = load();
+  cache.set(key, { at: Date.now(), value });
+  value.catch(() => cache.delete(key));
+  return value;
+}
+
 /** Called every minute by a Cloudflare Worker cron trigger (see /workers/reminders). */
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
@@ -37,40 +52,54 @@ export async function GET(req: Request) {
   }
   const db = adminDb();
   const now = Date.now();
-  const wrapped = await sweepDueWrapped().catch(() => -1);
-  const snap = await db.collection("reminders").where("enabled", "==", true).get();
-  const users = new Map<string, FirebaseFirestore.DocumentData | undefined>();
-  const babies = new Map<string, FirebaseFirestore.DocumentData | undefined>();
+  // Wrapped periods last three months (and opening the app checks them too), so an hourly sweep is plenty
+  const wrapped = new Date(now).getUTCMinutes() === 0 ? await sweepDueWrapped().catch(() => -1) : 0;
+  const read = async (path: string) => (await db.doc(path).get()).data();
+  const reminders = await cached("reminders", async () => (await db.collection("reminders").where("enabled", "==", true).get()).docs.map((d) => ({ id: d.id, data: d.data() })));
   let sent = 0;
 
-  for (const d of snap.docs) {
-    const r = d.data();
-    if (!users.has(r.ownerUid)) users.set(r.ownerUid, (await db.doc(`users/${r.ownerUid}`).get()).data());
-    if (!babies.has(r.babyId)) babies.set(r.babyId, (await db.doc(`babies/${r.babyId}`).get()).data());
-    const u = users.get(r.ownerUid), b = babies.get(r.babyId);
-    if (!u || !b || !(b.memberUids as string[])?.includes(r.ownerUid)) continue;
+  /** What to send for this reminder right now, or null if nothing is due. */
+  const check = (id: string, r: FirebaseFirestore.DocumentData, u: FirebaseFirestore.DocumentData, b: FirebaseFirestore.DocumentData) => {
+    if (!(b.memberUids as string[])?.includes(r.ownerUid)) return null;
     const tz = u.tz || "UTC";
     const lang: "en" | "nl" = u.locale === "nl" ? "nl" : "en";
     const lp = localParts(now, tz);
 
     if (r.type === "feed") {
-      if (!b.lastFeedAt || !r.intervalHours) continue;
+      if (!b.lastFeedAt || !r.intervalHours) return null;
       const due = b.lastFeedAt + r.intervalHours * 3600000;
-      if (now < due || now - due > 6 * 3600000 || (r.lastSentAt ?? 0) >= due) continue;
-      if (u.quiet?.enabled && inQuiet(lp.minutes, u.quiet.start, u.quiet.end)) continue;
+      if (now < due || now - due > 6 * 3600000 || (r.lastSentAt ?? 0) >= due) return null;
+      if (u.quiet?.enabled && inQuiet(lp.minutes, u.quiet.start, u.quiet.end)) return null;
       const mins = Math.round((now - b.lastFeedAt) / 60000);
       const ago = `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, "0")}m`;
-      const n = await sendToUser(r.ownerUid, { title: TXT[lang].feedTitle, body: TXT[lang].feedBody(b.name, ago), url: "/home", tag: `feed-${r.babyId}` });
-      await d.ref.update({ lastSentAt: now });
-      sent += n;
-    } else if (r.type === "daily") {
-      if (!r.time || r.time !== lp.hm || r.lastSentDay === lp.day) continue;
-      // the baby's daily vitamin was already given today: nothing to remind about
-      if (b.vitamin?.enabled && b.vitamin.name === r.label && b.lastSupplementAt && localParts(b.lastSupplementAt, tz).day === lp.day) continue;
-      const n = await sendToUser(r.ownerUid, { title: r.label || "Reminder", body: b.name, url: "/home", tag: `daily-${d.id}` });
-      await d.ref.update({ lastSentDay: lp.day });
-      sent += n;
+      return { payload: { title: TXT[lang].feedTitle, body: TXT[lang].feedBody(b.name, ago), url: "/home", tag: `feed-${r.babyId}` }, mark: { lastSentAt: now } };
     }
+    if (r.type === "daily") {
+      if (!r.time || r.time !== lp.hm || r.lastSentDay === lp.day) return null;
+      // the baby's daily vitamin was already given today: nothing to remind about
+      if (b.vitamin?.enabled && b.vitamin.name === r.label && b.lastSupplementAt && localParts(b.lastSupplementAt, tz).day === lp.day) return null;
+      return { payload: { title: r.label || "Reminder", body: b.name, url: "/home", tag: `daily-${id}` }, mark: { lastSentDay: lp.day } };
+    }
+    return null;
+  };
+
+  for (const { id, data: r } of reminders) {
+    const userPath = `users/${r.ownerUid}`, babyPath = `babies/${r.babyId}`;
+    const u = await cached(userPath, () => read(userPath));
+    const b = await cached(babyPath, () => read(babyPath));
+    if (!u || !b || !check(id, r, u, b)) continue;
+
+    // It looks due: confirm with fresh data (a feed may just have been logged, or the reminder turned off)
+    const [fr, fu, fb] = await Promise.all([read(`reminders/${id}`), read(userPath), read(babyPath)]);
+    cache.set(userPath, { at: now, value: Promise.resolve(fu) });
+    cache.set(babyPath, { at: now, value: Promise.resolve(fb) });
+    if (!fr?.enabled || !fu || !fb) continue;
+    const due = check(id, fr, fu, fb);
+    if (!due) continue;
+    const n = await sendToUser(fr.ownerUid, due.payload);
+    await db.doc(`reminders/${id}`).update(due.mark);
+    Object.assign(r, due.mark);
+    sent += n;
   }
-  return NextResponse.json({ checked: snap.size, sent, wrapped });
+  return NextResponse.json({ checked: reminders.length, sent, wrapped });
 }

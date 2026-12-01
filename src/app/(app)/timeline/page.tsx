@@ -13,14 +13,13 @@ import { EASE, RevealText } from "@/components/motion";
 import { patchEvent, removeEvent, restoreEvent } from "@/lib/data";
 import { Toggle } from "@/components/Toggle";
 import { byDay, startOfDay, DAY } from "@/lib/stats";
+import { historyStart } from "@/lib/history";
 import type { EventDoc, EventType } from "@/lib/types";
 
 type Filter = "all" | EventType;
 
 /** Entries shown per step. More are revealed as you scroll, and older ones are fetched from the database. */
 const PAGE = 20;
-/** The app keeps this many days in memory; anything older is fetched page by page. */
-const WINDOW_DAYS = 35;
 
 function LoadingDots() {
   return (
@@ -54,7 +53,7 @@ export default function TimelinePage() {
   const [busy, setBusy] = useState(false);
   const [inView, setInView] = useState(false);
   const lastDoc = useRef<QueryDocumentSnapshot | null>(null);
-  const windowStart = useRef(Date.now() - WINDOW_DAYS * DAY);
+  const windowStart = useRef(historyStart()); // the app already holds everything after this; older entries are fetched page by page
   const babyRef = useRef<string | undefined>(baby?.id);
   const sentinel = useRef<HTMLDivElement>(null);
 
@@ -65,7 +64,7 @@ export default function TimelinePage() {
     setDone(false);
     setBusy(false);
     lastDoc.current = null;
-    windowStart.current = Date.now() - WINDOW_DAYS * DAY;
+    windowStart.current = historyStart();
     setVisible(PAGE);
   }, [baby?.id]);
   useEffect(() => setVisible(PAGE), [filter]);
