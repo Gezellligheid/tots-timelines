@@ -9,18 +9,22 @@ const TXT = {
   en: {
     feedTitle: "Time for the next feed?",
     feedBody: (n: string, ago: string) => `${n} was last fed ${ago} ago.`,
+    weeklyTitle: (n: string) => `${n}'s week is ready 📊`,
+    weeklyBody: "See how the past 7 days went.",
   },
   nl: {
     feedTitle: "Tijd voor de volgende voeding?",
     feedBody: (n: string, ago: string) => `${n} is ${ago} geleden voor het laatst gevoed.`,
+    weeklyTitle: (n: string) => `De week van ${n} is klaar 📊`,
+    weeklyBody: "Bekijk hoe de afgelopen 7 dagen waren.",
   },
 };
 
 function localParts(ts: number, tz: string) {
-  const f = new Intl.DateTimeFormat("en-CA", { timeZone: tz, hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const f = new Intl.DateTimeFormat("en-CA", { timeZone: tz, hour12: false, weekday: "short", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
   const p = Object.fromEntries(f.formatToParts(ts).map((x) => [x.type, x.value]));
   const hh = p.hour === "24" ? "00" : p.hour;
-  return { day: `${p.year}-${p.month}-${p.day}`, hm: `${hh}:${p.minute}`, minutes: parseInt(hh) * 60 + parseInt(p.minute) };
+  return { day: `${p.year}-${p.month}-${p.day}`, hm: `${hh}:${p.minute}`, minutes: parseInt(hh) * 60 + parseInt(p.minute), weekday: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(p.weekday) };
 }
 const toMin = (s: string) => parseInt(s.slice(0, 2)) * 60 + parseInt(s.slice(3, 5));
 const inQuiet = (m: number, start: string, end: string) => {
@@ -79,6 +83,16 @@ export async function GET(req: Request) {
       // the baby's daily vitamin was already given today: nothing to remind about
       if (b.vitamin?.enabled && b.vitamin.name === r.label && b.lastSupplementAt && localParts(b.lastSupplementAt, tz).day === lp.day) return null;
       return { payload: { title: r.label || "Reminder", body: b.name, url: "/home", tag: `daily-${id}` }, mark: { lastSentDay: lp.day } };
+    }
+    if (r.type === "vaccine") {
+      // the app keeps notifyAt, title and body pointed at the next vaccination
+      if (!r.notifyAt || !r.title || now < r.notifyAt || now - r.notifyAt > 3 * 86400000 || (r.lastSentAt ?? 0) >= r.notifyAt) return null;
+      if (u.quiet?.enabled && inQuiet(lp.minutes, u.quiet.start, u.quiet.end)) return null;
+      return { payload: { title: r.title, body: r.body ?? "", url: "/vaccines", tag: `vaccine-${id}` }, mark: { lastSentAt: now } };
+    }
+    if (r.type === "weekly") {
+      if (!r.time || r.time !== lp.hm || r.lastSentDay === lp.day || lp.weekday !== (r.weekday ?? 0)) return null;
+      return { payload: { title: TXT[lang].weeklyTitle(b.name), body: TXT[lang].weeklyBody, url: "/recap", tag: `weekly-${id}` }, mark: { lastSentDay: lp.day } };
     }
     return null;
   };

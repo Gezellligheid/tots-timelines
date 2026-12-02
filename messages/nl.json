@@ -283,7 +283,9 @@
     },
     "sideHint": "Vorige keer: {last}. Voorstel: {next}.",
     "sharedToggle": "Tonen op de familiepagina",
-    "vitaminDefault": "Vitamine D"
+    "vitaminDefault": "Vitamine D",
+    "repeat": "Zoals de vorige keer",
+    "repeatAgo": "{ago} geleden"
   },
   "timeline": {
     "title": "Tijdlijn",
@@ -363,7 +365,8 @@
     "tempLatest": "laatste",
     "tempHighest": "hoogste",
     "tempReadings": "metingen",
-    "tempFeverLine": "Stippellijn: koorts vanaf {t}."
+    "tempFeverLine": "Stippellijn: koorts vanaf {t}.",
+    "recapLink": "Weekoverzicht"
   },
   "profile": {
     "title": "Profiel",
@@ -451,7 +454,14 @@
     "familyStopped": "Familielink uitgezet",
     "familyHint": "Alleen momenten die jij als gedeeld markeert staan er. Iedereen met de link kan ze zien, dus deel hem zorgvuldig.",
     "familyOwnerOnly": "De eigenaar van deze baby kan de familielink maken.",
-    "needsInternet": "Je bent offline. Sommige instellingen hebben internet nodig."
+    "needsInternet": "Je bent offline. Sommige instellingen hebben internet nodig.",
+    "overviews": "Overzichten",
+    "vaccinesLink": "Vaccinaties",
+    "recapLink": "Weekoverzicht",
+    "vaccineReminder": "Vaccinatieherinneringen",
+    "vaccineReminderHint": "Een herinnering een week voordat een vaccinatie aan de beurt is.",
+    "weeklyReminder": "Weekoverzicht (zondagavond)",
+    "weeklyHint": "Elke zondag om 19:00, met de cijfers van de afgelopen 7 dagen."
   },
   "join": {
     "title": "Aansluiten…",
@@ -677,5 +687,117 @@
     "pageTitle": "Je bent offline",
     "pageBody": "Deze pagina staat nog niet op je apparaat. Je gegevens zijn veilig. Alles wat je logt wordt hier bewaard en synchroniseert vanzelf zodra je weer online bent.",
     "retry": "Opnieuw proberen"
+  },
+  "vaccines": {
+    "title": "Vaccinaties",
+    "progress": "{done} van {total} als gegeven gemarkeerd",
+    "sub": "Het schema van {name}, gebaseerd op het Nederlandse Rijksvaccinatieprogramma.",
+    "moment": {
+      "rsv": "RS-virusprik",
+      "w6": "6–9 weken",
+      "m3": "3 maanden",
+      "m5": "5 maanden",
+      "m12": "12 maanden",
+      "m14": "14 maanden",
+      "y3": "3 jaar",
+      "y5": "5 jaar",
+      "y10": "10 jaar",
+      "y14": "14 jaar"
+    },
+    "status": {
+      "done": "Gegeven",
+      "due": "Nu aan de beurt",
+      "soon": "Binnenkort",
+      "overdue": "Te laat",
+      "past": "Voorbij",
+      "later": "Later"
+    },
+    "markGiven": "Markeer als gegeven",
+    "givenOn": "Gegeven op {date}",
+    "change": "Wijzigen",
+    "whenGiven": "Wanneer is het gegeven?",
+    "notGiven": "Toch niet gegeven",
+    "saved": "Opgeslagen",
+    "v": {
+      "rsv": {
+        "name": "RSV",
+        "desc": "RS-virus"
+      },
+      "rota": {
+        "name": "Rota",
+        "desc": "Rotavirus"
+      },
+      "dkthibhepb": {
+        "name": "DKTP-Hib-HepB",
+        "desc": "Difterie, kinkhoest, tetanus, polio, Hib, hepatitis B"
+      },
+      "pneu": {
+        "name": "Pneu",
+        "desc": "Pneumokokken"
+      },
+      "bmr": {
+        "name": "BMR",
+        "desc": "Bof, mazelen, rodehond"
+      },
+      "menacwy": {
+        "name": "MenACWY",
+        "desc": "Meningokokken ACWY"
+      },
+      "dkt": {
+        "name": "DKT",
+        "desc": "Difterie, kinkhoest, tetanus"
+      },
+      "hpv": {
+        "name": "HPV",
+        "desc": "Humaan papillomavirus"
+      },
+      "dtp": {
+        "name": "DTP",
+        "desc": "Difterie, tetanus, polio"
+      }
+    },
+    "note": {
+      "pertussis": "Alleen als de moeder tijdens de zwangerschap niet is gevaccineerd tegen kinkhoest, en in bijzondere situaties. Vraag het aan het consultatiebureau.",
+      "hpv2": "2 prikken, de tweede een half jaar later.",
+      "rsv": "Eén prik. Baby's geboren van oktober tot en met maart krijgen hem binnen 2 weken na de geboorte, baby's geboren van april tot en met september in september of oktober."
+    },
+    "disclaimer": "Dit is een geheugensteun, geen medisch advies. Het consultatiebureau of de GGD stuurt de uitnodigingen, en de data hier zijn een richtlijn. Bekijk het actuele schema:",
+    "official": "rijksvaccinatieprogramma.nl",
+    "card": {
+      "due": "Tijd voor vaccinatie: {moment}",
+      "overdue": "Vaccinatie te laat: {moment}",
+      "soon": "Binnenkort: {moment}",
+      "soonSub": "Vanaf {date} · {vaccines}"
+    },
+    "pushTitle": "Binnenkort een vaccinatie",
+    "pushBody": "{moment} voor {name}: {vaccines}. Vanaf {date}."
+  },
+  "recap": {
+    "title": "Weekoverzicht",
+    "range": "{from} – {to}",
+    "heroTitle": "De week van {name}",
+    "heroSub": "{n} logs op {d} van 7 dagen",
+    "moreThan": "{v} meer per dag dan vorige week",
+    "lessThan": "{v} minder per dag dan vorige week",
+    "same": "Ongeveer hetzelfde als vorige week",
+    "sleep": "Slaap",
+    "avgSleep": "Gemiddeld per dag",
+    "longest": "Langste stuk",
+    "night": "{pct}% van de slaap was 's nachts",
+    "feeding": "Voeding",
+    "feedsPerDay": "Voedingen per dag",
+    "milkPerDay": "Flesvoeding per dag",
+    "feedsTotal": "Voedingen in totaal",
+    "diapers": "Luiers",
+    "total": "In totaal",
+    "highlights": "Hoogtepunten",
+    "busiest": "Drukste dag: {day}, met {n} logs",
+    "temp": "{n} temperatuurmetingen, hoogste {t}",
+    "growth": "Er is een nieuwe meting gelogd",
+    "moments": "Momenten deze week",
+    "more": "Meer bij Inzichten",
+    "empty": "Nog niet genoeg gelogd. Kom over een paar dagen terug.",
+    "cardTitle": "De week van {name} is klaar",
+    "cardSub": "Bekijk de cijfers naast die van vorige week"
   }
 }

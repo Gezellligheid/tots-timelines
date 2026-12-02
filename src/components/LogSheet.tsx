@@ -6,7 +6,7 @@ import { Sheet, Chip } from "./ui";
 import { Icon } from "./Icon";
 import { ChoiceCard, LengthInput, Stepper, WeightInput } from "./forms";
 import { useApp } from "@/providers/Providers";
-import { addEvent } from "@/lib/data";
+import { addEvent, removeEvent } from "@/lib/data";
 import { queuePhotoForLater, uploadPhoto } from "@/lib/media";
 import { isOnline } from "@/lib/net";
 import { MILESTONES } from "@/lib/milestones";
@@ -16,7 +16,7 @@ import { Toggle } from "./Toggle";
 import { fmtTemp, tempStatus } from "@/lib/temp";
 import { TYPE_META } from "@/lib/meta";
 import { DateTimeField } from "./DatePicker";
-import { MIN } from "@/lib/stats";
+import { MIN, fmtAgo } from "@/lib/stats";
 import { mlToOz } from "@/lib/units";
 import { loadGrowth, ageMonths, percentileOf, sexKey, zScore, type GrowthMetric } from "@/lib/growth";
 import type { EventData, EventType } from "@/lib/types";
@@ -48,6 +48,10 @@ function Body({ type, onClose }: { type: EventType; onClose: () => void }) {
   const [quick, setQuick] = useState<number | null>(0); // which time shortcut is selected (0 = now), null = custom time
   const [note, setNote] = useState("");
 
+  // "same as last time": the most recent bottle and diaper
+  const lastBottle = useMemo(() => events.filter((e) => e.type === "feed" && e.data.method === "bottle" && e.data.ml).sort((a, b) => b.start - a.start)[0], [events]);
+  const lastDiaper = useMemo(() => events.filter((e) => e.type === "diaper" && e.data.kind).sort((a, b) => b.start - a.start)[0], [events]);
+
   // feed
   const methods: Method[] = useMemo(() => {
     switch (baby?.feedingType) {
@@ -65,8 +69,8 @@ function Body({ type, onClose }: { type: EventType; onClose: () => void }) {
   );
   const suggestedSide: "left" | "right" = lastSide === "left" ? "right" : "left";
   const [side, setSide] = useState<"left" | "right" | "both">(suggestedSide);
-  const [ml, setMl] = useState(90);
-  const [milk, setMilk] = useState<"breast" | "formula">(baby?.feedingType === "bottle" ? "formula" : "breast");
+  const [ml, setMl] = useState(lastBottle?.data.ml ?? 90);
+  const [milk, setMilk] = useState<"breast" | "formula">(lastBottle?.data.milk ?? (baby?.feedingType === "bottle" ? "formula" : "breast"));
   const [food, setFood] = useState("");
   const [dur, setDur] = useState(15);
 
@@ -146,6 +150,19 @@ function Body({ type, onClose }: { type: EventType; onClose: () => void }) {
     else if (method === "pump") addEvent(baby.id, { type: "feed", start: when, end: when, data: { method, ml, side }, note: trimNote });
     else addEvent(baby.id, { type: "feed", start: when, end: when, data: { method, food: food.trim() || undefined }, note: trimNote });
     done();
+  };
+  // one tap: log it again, right now, exactly as last time (with an undo)
+  const repeat = (type: "feed" | "diaper") => {
+    const now = Date.now();
+    const id =
+      type === "feed" && lastBottle
+        ? addEvent(baby.id, { type: "feed", start: now, end: now, data: { method: "bottle", ml: lastBottle.data.ml, milk: lastBottle.data.milk } })
+        : lastDiaper
+          ? addEvent(baby.id, { type: "diaper", start: now, end: now, data: { kind: lastDiaper.data.kind } })
+          : null;
+    if (!id) return;
+    toast(t("saved"), { label: tc("undo"), run: () => removeEvent(baby.id, id, type) });
+    onClose();
   };
   const saveSleep = (timer: boolean) => {
     if (timer) addEvent(baby.id, { type: "sleep", start: Date.now(), end: null, data: { kind } , note: trimNote });
@@ -237,6 +254,15 @@ function Body({ type, onClose }: { type: EventType; onClose: () => void }) {
 
       {type === "feed" && (
         <>
+          {lastBottle && (
+            <button type="button" className="flex w-full items-center gap-3 rounded-[24px] bg-butter p-3 pr-4 text-left active:scale-[0.99]" onClick={() => repeat("feed")}>
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface text-butter-ink"><Icon name="swap" size={22} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-extrabold">{t("repeat")}</span>
+                <span className="block truncate text-xs font-semibold text-ink/65">{mlFmt(lastBottle.data.ml!)} · {lastBottle.data.milk === "formula" ? t("formula") : t("breastMilk")} · {t("repeatAgo", { ago: fmtAgo(Date.now() - lastBottle.start) })}</span>
+              </span>
+            </button>
+          )}
           {methods.length > 1 && (
             <div className="flex flex-wrap gap-2">
               {methods.map((m) => (
@@ -308,6 +334,15 @@ function Body({ type, onClose }: { type: EventType; onClose: () => void }) {
 
       {type === "diaper" && (
         <>
+          {lastDiaper && (
+            <button type="button" className="flex w-full items-center gap-3 rounded-[24px] bg-lavender p-3 pr-4 text-left active:scale-[0.99]" onClick={() => repeat("diaper")}>
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface text-lavender-ink"><Icon name="swap" size={22} /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-extrabold">{t("repeat")}</span>
+                <span className="block truncate text-xs font-semibold text-ink/65">{t(lastDiaper.data.kind!)} · {t("repeatAgo", { ago: fmtAgo(Date.now() - lastDiaper.start) })}</span>
+              </span>
+            </button>
+          )}
           <div className="grid gap-3">
             {(["wet", "dirty", "mixed"] as const).map((k) => (
               <ChoiceCard

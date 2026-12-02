@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useApp } from "@/providers/Providers";
 import { Segmented, Skeleton } from "@/components/ui";
@@ -130,6 +131,10 @@ export default function InsightsPage() {
   return (
     <div className="space-y-5 pt-2">
       <h1 className="text-3xl font-extrabold"><RevealText text={t("title")} /></h1>
+      <Link href="/recap" className="flex items-center justify-between gap-3 rounded-[22px] bg-mint p-3 pl-4 font-bold">
+        <span className="flex items-center gap-2.5"><Icon name="star" size={18} className="text-mint-ink" />{t("recapLink")}</span>
+        <Icon name="chevR" size={18} className="opacity-60" />
+      </Link>
       <Segmented value={range} onChange={setRange} options={[{ value: "day", label: t("day") }, { value: "week", label: t("week") }, { value: "month", label: t("month") }]} />
 
       {!eventsReady ? <Skeleton className="h-56" /> : noData ? <p className="card p-6 text-center text-soft">{t("noData")}</p> : (

@@ -74,10 +74,12 @@ export default function ProfilePage() {
   const isOwner = baby.ownerUid === uid;
   const feedRem = reminders.find((r) => r.type === "feed");
   const dailyRem = reminders.find((r) => r.type === "daily");
+  const vaccineRem = reminders.find((r) => r.type === "vaccine");
+  const weeklyRem = reminders.find((r) => r.type === "weekly");
 
-  const saveRem = (type: "feed" | "daily", patch: Partial<Reminder>) => {
+  const saveRem = (type: Reminder["type"], patch: Partial<Reminder>) => {
     const id = `${uid}_${baby.id}_${type}`;
-    const base: Partial<Reminder> = type === "feed" ? { intervalHours: 3 } : { time: "09:00", label: t("dailyLabel") };
+    const base: Partial<Reminder> = type === "feed" ? { intervalHours: 3 } : type === "daily" ? { time: "09:00", label: t("dailyLabel") } : type === "weekly" ? { weekday: 0, time: "19:00" } : {};
     void setDoc(doc(db, "reminders", id), { ownerUid: uid, babyId: baby.id, type, enabled: true, ...base, ...(reminders.find((r) => r.id === id) ?? {}), ...patch, id: undefined }, { merge: true });
   };
 
@@ -291,6 +293,16 @@ export default function ProfilePage() {
         </div>
       </Section>
 
+      <Section title={t("overviews")}>
+        {([["/vaccines", "heart", t("vaccinesLink")], ["/recap", "chart", t("recapLink")]] as const).map(([href, icon, label]) => (
+          <Link key={href} href={href} className="flex items-center gap-3 rounded-[20px] bg-surface2 p-3 pr-4 font-bold">
+            <span className="grid h-10 w-10 place-items-center rounded-full bg-accent text-accent-ink"><Icon name={icon} size={20} /></span>
+            <span className="flex-1">{label}</span>
+            <Icon name="chevR" size={18} className="opacity-50" />
+          </Link>
+        ))}
+      </Section>
+
       <Section title={t("reminders")}>
         {push === "ios-install" && <p className="rounded-[18px] bg-peach p-4 text-sm font-semibold">{t("remindersIos")}</p>}
         {push === "unsupported" && <p className="text-sm text-soft">{t("remindersUnsupported")}</p>}
@@ -344,6 +356,10 @@ export default function ProfilePage() {
                 <div className="w-36 shrink-0"><TimeField value={dailyRem.time ?? "09:00"} onChange={(v) => saveRem("daily", { time: v })} /></div>
               </div>
             )}
+            <Row label={t("vaccineReminder")}><Toggle on={!!vaccineRem?.enabled} label={t("vaccineReminder")} onChange={(v) => saveRem("vaccine", { enabled: v })} /></Row>
+            {vaccineRem?.enabled && <p className="text-sm text-soft">{t("vaccineReminderHint")}</p>}
+            <Row label={t("weeklyReminder")}><Toggle on={!!weeklyRem?.enabled} label={t("weeklyReminder")} onChange={(v) => saveRem("weekly", { enabled: v })} /></Row>
+            {weeklyRem?.enabled && <p className="text-sm text-soft">{t("weeklyHint")}</p>}
             <Row label={t("quiet")}>
               <Toggle on={!!userDoc.quiet?.enabled} onChange={(v) => patchUser({ quiet: { enabled: v, start: "22:00", end: "07:00" } })} />
             </Row>

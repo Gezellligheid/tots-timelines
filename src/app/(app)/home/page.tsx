@@ -19,6 +19,7 @@ import { predictFeed, predictNap } from "@/lib/predict";
 import { VitaminRow } from "@/components/VitaminRow";
 import { OnThisDayCard } from "@/components/OnThisDayCard";
 import { StreakPill } from "@/components/StreakPill";
+import { RecapCard, VaccineCard } from "@/components/HomeCards";
 import { patchEvent } from "@/lib/data";
 import { TYPE_META } from "@/lib/meta";
 import { DAY, dayNightSleep, feedIntervals, fmtAgo, fmtClock, fmtDur, isRunning, longestSleep, sleepMs, startOfDay } from "@/lib/stats";
@@ -134,6 +135,8 @@ export default function HomePage() {
       )}
 
       <WrappedCard />
+      <VaccineCard />
+      <RecapCard />
 
       {canInstall && !standalone && !installDismissed && (
         <div className="flex items-center gap-3 rounded-[24px] bg-lavender p-3 pl-4">

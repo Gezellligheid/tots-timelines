@@ -283,7 +283,9 @@
     },
     "sideHint": "Last time: {last}. Suggested: {next}.",
     "sharedToggle": "Show on the family page",
-    "vitaminDefault": "Vitamin D"
+    "vitaminDefault": "Vitamin D",
+    "repeat": "Same as last time",
+    "repeatAgo": "{ago} ago"
   },
   "timeline": {
     "title": "Timeline",
@@ -363,7 +365,8 @@
     "tempLatest": "latest",
     "tempHighest": "highest",
     "tempReadings": "readings",
-    "tempFeverLine": "Dashed line: fever at {t}."
+    "tempFeverLine": "Dashed line: fever at {t}.",
+    "recapLink": "Weekly recap"
   },
   "profile": {
     "title": "Profile",
@@ -451,7 +454,14 @@
     "familyStopped": "Family link turned off",
     "familyHint": "Only moments you mark as shared appear there. Anyone with the link can see them, so share it with care.",
     "familyOwnerOnly": "The owner of this baby can create the family link.",
-    "needsInternet": "You're offline. Some settings need an internet connection."
+    "needsInternet": "You're offline. Some settings need an internet connection.",
+    "overviews": "Overviews",
+    "vaccinesLink": "Vaccinations",
+    "recapLink": "Weekly recap",
+    "vaccineReminder": "Vaccination reminders",
+    "vaccineReminderHint": "A reminder a week before each vaccination is due.",
+    "weeklyReminder": "Weekly recap (Sunday evening)",
+    "weeklyHint": "Every Sunday at 19:00, with the numbers of the past 7 days."
   },
   "join": {
     "title": "Joining…",
@@ -677,5 +687,117 @@
     "pageTitle": "You're offline",
     "pageBody": "This page isn't saved on your device yet. Your data is safe. Anything you log is stored here and syncs by itself once you're back online.",
     "retry": "Try again"
+  },
+  "vaccines": {
+    "title": "Vaccinations",
+    "progress": "{done} of {total} marked as given",
+    "sub": "{name}'s schedule, based on the Dutch national immunisation programme.",
+    "moment": {
+      "rsv": "RSV shot",
+      "w6": "6–9 weeks",
+      "m3": "3 months",
+      "m5": "5 months",
+      "m12": "12 months",
+      "m14": "14 months",
+      "y3": "3 years",
+      "y5": "5 years",
+      "y10": "10 years",
+      "y14": "14 years"
+    },
+    "status": {
+      "done": "Given",
+      "due": "Due now",
+      "soon": "Coming up",
+      "overdue": "Overdue",
+      "past": "Past",
+      "later": "Later"
+    },
+    "markGiven": "Mark as given",
+    "givenOn": "Given on {date}",
+    "change": "Change",
+    "whenGiven": "When was it given?",
+    "notGiven": "Not given after all",
+    "saved": "Saved",
+    "v": {
+      "rsv": {
+        "name": "RSV",
+        "desc": "RS virus"
+      },
+      "rota": {
+        "name": "Rota",
+        "desc": "Rotavirus"
+      },
+      "dkthibhepb": {
+        "name": "DKTP-Hib-HepB",
+        "desc": "Diphtheria, whooping cough, tetanus, polio, Hib, hepatitis B"
+      },
+      "pneu": {
+        "name": "Pneu",
+        "desc": "Pneumococcal disease"
+      },
+      "bmr": {
+        "name": "BMR",
+        "desc": "Mumps, measles, rubella"
+      },
+      "menacwy": {
+        "name": "MenACWY",
+        "desc": "Meningococcal disease"
+      },
+      "dkt": {
+        "name": "DKT",
+        "desc": "Diphtheria, whooping cough, tetanus"
+      },
+      "hpv": {
+        "name": "HPV",
+        "desc": "Human papillomavirus"
+      },
+      "dtp": {
+        "name": "DTP",
+        "desc": "Diphtheria, tetanus, polio"
+      }
+    },
+    "note": {
+      "pertussis": "Only if the mother was not vaccinated against whooping cough during pregnancy, and in special situations. Ask the consultatiebureau.",
+      "hpv2": "2 shots, the second one 6 months later.",
+      "rsv": "One shot. Babies born October to March get it within 2 weeks of birth, babies born April to September in September or October."
+    },
+    "disclaimer": "This is a reminder, not medical advice. The consultatiebureau or GGD sends the invitations, and the dates here are a guide. See the current schedule:",
+    "official": "rijksvaccinatieprogramma.nl",
+    "card": {
+      "due": "Vaccination time: {moment}",
+      "overdue": "Vaccination overdue: {moment}",
+      "soon": "Coming up: {moment}",
+      "soonSub": "From {date} · {vaccines}"
+    },
+    "pushTitle": "Vaccination coming up",
+    "pushBody": "{moment} for {name}: {vaccines}. From {date}."
+  },
+  "recap": {
+    "title": "Weekly recap",
+    "range": "{from} – {to}",
+    "heroTitle": "{name}'s week",
+    "heroSub": "{n} entries on {d} of 7 days",
+    "moreThan": "{v} more per day than last week",
+    "lessThan": "{v} less per day than last week",
+    "same": "About the same as last week",
+    "sleep": "Sleep",
+    "avgSleep": "Average per day",
+    "longest": "Longest stretch",
+    "night": "{pct}% of sleep was at night",
+    "feeding": "Feeding",
+    "feedsPerDay": "Feeds per day",
+    "milkPerDay": "Bottle milk per day",
+    "feedsTotal": "Feeds in total",
+    "diapers": "Diapers",
+    "total": "In total",
+    "highlights": "Highlights",
+    "busiest": "Busiest day: {day}, with {n} entries",
+    "temp": "{n} temperature readings, highest {t}",
+    "growth": "A new measurement was logged",
+    "moments": "Moments this week",
+    "more": "More in Insights",
+    "empty": "Not enough logged yet. Come back after a few days of logging.",
+    "cardTitle": "{name}'s week is ready",
+    "cardSub": "See the numbers next to last week's"
   }
 }

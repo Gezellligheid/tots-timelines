@@ -39,6 +39,7 @@ export interface Baby {
   members?: Record<string, { name: string; role?: Role; photoURL?: string }>;
   vitamin?: { enabled: boolean; name: string }; // daily vitamin tracker, shared by both parents
   lastSupplementAt?: number;
+  vaccines?: Record<string, number>; // vaccination moment id -> day it was given
   familyToken?: string; // public read-only family page
   lastFeedAt?: number;
   // Wrapped bookkeeping (server decides readiness)
@@ -87,11 +88,15 @@ export interface Reminder {
   id: string;
   ownerUid: string;
   babyId: string;
-  type: "feed" | "daily";
+  type: "feed" | "daily" | "vaccine" | "weekly";
   enabled: boolean;
   intervalHours?: number; // feed
-  time?: string; // daily HH:mm
+  time?: string; // daily and weekly HH:mm
   label?: string; // daily
+  weekday?: number; // weekly, 0 = Sunday
+  notifyAt?: number; // vaccine: when to send, kept up to date by the app
+  title?: string; // vaccine: the message
+  body?: string;
   lastSentAt?: number;
   lastSentDay?: string;
 }
