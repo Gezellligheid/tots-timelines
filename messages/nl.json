@@ -461,7 +461,8 @@
     "vaccineReminder": "Vaccinatieherinneringen",
     "vaccineReminderHint": "Een herinnering een week voordat een vaccinatie aan de beurt is.",
     "weeklyReminder": "Weekoverzicht (zondagavond)",
-    "weeklyHint": "Elke zondag om 19:00, met de cijfers van de afgelopen 7 dagen."
+    "weeklyHint": "Elke zondag om 19:00, met de cijfers van de afgelopen 7 dagen.",
+    "wrappedYear": "Jaaroverzicht {year}"
   },
   "join": {
     "title": "Aansluiten…",
@@ -573,7 +574,14 @@
     "done": "Klaar",
     "replay": "Opnieuw bekijken",
     "momentsKeep": "momenten om te bewaren",
-    "milestonesLead": "Kleine eerste keertjes om nooit te vergeten"
+    "milestonesLead": "Kleine eerste keertjes om nooit te vergeten",
+    "periodYear": "Jouw {year} in cijfers",
+    "introYear": "{name} in {year}",
+    "introTagYear": "Nieuwjaars-Wrapped",
+    "monthsTitle": "Maand voor maand",
+    "monthsBusiest": "{month} was jullie drukste maand, met {n} logs",
+    "outroTitleYear": "Gelukkig nieuwjaar!",
+    "outroBodyYear": "Op {year} met {name}."
   },
   "feedReminder": {
     "title": "Herinnering voor de volgende voeding?",

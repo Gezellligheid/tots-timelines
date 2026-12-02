@@ -15,7 +15,7 @@ import { TakePhotoButton } from "@/components/CameraSheet";
 import { DateField, TimeField } from "@/components/DatePicker";
 import { api } from "@/lib/data";
 import { uploadPhoto } from "@/lib/media";
-import { nextWrappedAt, wrappedKey } from "@/lib/wrapped";
+import { isYearN, nextWrappedAt, wrappedKey } from "@/lib/wrapped";
 import { currentTheme, getAutoNight, setAutoNight, setTheme } from "@/lib/locale";
 import { enablePush, pushState, resetPush, type PushState } from "@/lib/push";
 import { ACCENTS, type Baby, type FeedingType, type Reminder } from "@/lib/types";
@@ -174,7 +174,7 @@ export default function ProfilePage() {
               return (
                 <Link key={n} href={`/wrapped/${n}`} className="flex items-center gap-3 rounded-[22px] bg-butter p-3 pr-4">
                   <span className="grid h-11 w-11 place-items-center rounded-full bg-surface text-butter-ink"><Icon name="star" size={22} /></span>
-                  <span className="flex-1 font-bold">{n === 3 ? t("wrappedFirst", { n }) : t("wrappedRange", { from: n - 2, to: n })}</span>
+                  <span className="flex-1 font-bold">{isYearN(n) ? t("wrappedYear", { year: n }) : n === 3 ? t("wrappedFirst", { n }) : t("wrappedRange", { from: n - 2, to: n })}</span>
                   {unseen && <span className="on-ink rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider">New</span>}
                   <Icon name="chevR" size={18} />
                 </Link>
@@ -190,6 +190,7 @@ export default function ProfilePage() {
             <div className="flex flex-wrap gap-2">
               <Link href="/wrapped/demo" className="ghost-btn !h-10 !px-4 !text-sm">Months 1–3</Link>
               <Link href="/wrapped/demo?n=6" className="ghost-btn !h-10 !px-4 !text-sm">Months 4–6</Link>
+              <Link href="/wrapped/demo?n=2026" className="ghost-btn !h-10 !px-4 !text-sm">New Year</Link>
               <Link href="/wrapped/demo?photos=0" className="ghost-btn !h-10 !px-4 !text-sm">No photos</Link>
               <Link href="/wrapped/demo?gate=1" className="ghost-btn !h-10 !px-4 !text-sm">“Ready” screen</Link>
               <button className="ghost-btn !h-10 !px-4 !text-sm" onClick={() => simulateOffline(!simulatedOffline)}>{simulatedOffline ? "Go back online" : "Simulate offline"}</button>

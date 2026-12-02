@@ -1,4 +1,4 @@
-import { periodBounds, type WrappedSummary } from "./wrapped";
+import { isYearN, periodBounds, type WrappedSummary } from "./wrapped";
 import type { Baby } from "./types";
 
 /** Localhost-only sample data so the whole Wrapped can be previewed without months of real logs. */
@@ -55,6 +55,7 @@ export function buildDemoSummary(baby: Baby, n: number, withPhotos = true): Wrap
       { id: "d9", t: at(0.95), milestone: "rollsOver", img: img(4), note: "Right off the changing mat! Nobody panic." },
     ].map((m) => ({ ...m, photoKey: undefined })),
     milestones: 6,
+    ...(isYearN(n) ? { monthly: [0, 0, 0, 0, 0, 38, 210, 460, 540, 610, 690, 760] } : {}),
     createdAt: Date.now(),
   };
 }

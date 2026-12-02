@@ -1,5 +1,6 @@
 import "server-only";
 import { addMonths, differenceInMonths } from "date-fns";
+import { periodBounds, yearWrappedYear, YEAR_MIN_LOGS } from "../wrapped";
 import { FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "./admin";
 import { sendToUser } from "./push";
@@ -12,11 +13,15 @@ const TXT = {
     title: (name: string) => `${name}'s Wrapped is ready 🎉`,
     first: (n: number) => `Your first ${n} months in numbers`,
     range: (a: number, b: number) => `Months ${a}–${b} in numbers`,
+    yearTitle: (name: string, year: number) => `${name}'s ${year} Wrapped is ready 🎉`,
+    yearBody: "A whole year in numbers",
   },
   nl: {
     title: (name: string) => `De Wrapped van ${name} is klaar 🎉`,
     first: (n: number) => `Je eerste ${n} maanden in cijfers`,
     range: (a: number, b: number) => `Maand ${a}–${b} in cijfers`,
+    yearTitle: (name: string, year: number) => `De ${year}-Wrapped van ${name} is klaar 🎉`,
+    yearBody: "Een heel jaar in cijfers",
   },
 };
 
@@ -81,4 +86,52 @@ export async function sweepDueWrapped(): Promise<number> {
   const snap = await adminDb().collection("babies").where("nextWrappedAt", "<=", Date.now()).limit(25).get();
   for (const d of snap.docs) await processBabyWrapped(d.id).catch(() => null);
   return snap.size;
+}
+
+/**
+ * The New Year Wrapped: has this baby logged enough this calendar year? If so, announce it once.
+ * Idempotent and transactional like the three-month Wrapped, so the push goes out once per baby and year,
+ * whether it was triggered by someone opening the app or by the daily sweep. Returns whether it is available.
+ */
+export async function processYearWrapped(babyId: string, year: number): Promise<boolean> {
+  if (yearWrappedYear(Date.now()) !== year) return false;
+  const db = adminDb();
+  const ref = db.doc(`babies/${babyId}`);
+  const first = (await ref.get()).data();
+  if (!first) return false;
+  if ((first.yearWrappedPushed ?? 0) >= year && (first.wrappedAvailable as number[] | undefined)?.includes(year)) return true;
+
+  const { from, to } = periodBounds(first.birthDate, year);
+  const agg = await ref.collection("events").where("start", ">=", from).where("start", "<", to).count().get();
+  if (agg.data().count < YEAR_MIN_LOGS) return false; // checked again the next time the app opens
+
+  const shouldPush = await db.runTransaction(async (tx) => {
+    const b = (await tx.get(ref)).data();
+    if (!b) return false;
+    const push = (b.yearWrappedPushed ?? 0) < year;
+    tx.update(ref, { wrappedAvailable: FieldValue.arrayUnion(year), ...(push ? { yearWrappedPushed: year } : {}) });
+    return push;
+  });
+
+  if (shouldPush) {
+    for (const uid of (first.memberUids as string[]) ?? []) {
+      const u = (await db.doc(`users/${uid}`).get()).data();
+      const t = TXT[u?.locale === "nl" ? "nl" : "en"];
+      await sendToUser(uid, { title: t.yearTitle(first.name, year), body: t.yearBody, url: `/wrapped/${year}`, tag: `wrapped-${babyId}-${year}` }).catch(() => 0);
+    }
+  }
+  return true;
+}
+
+/** Once a year, in the season: every baby gets its check. A marker keeps the rest of the year to a single read. */
+export async function sweepYearWrapped(now = Date.now()): Promise<number> {
+  const year = yearWrappedYear(now);
+  if (!year) return 0;
+  const db = adminDb();
+  const marker = db.doc(`meta/yearWrapped-${year}`);
+  if ((await marker.get()).exists) return 0;
+  const babies = await db.collection("babies").get();
+  for (const d of babies.docs) await processYearWrapped(d.id, year).catch(() => null);
+  await marker.set({ at: now, babies: babies.size });
+  return babies.size;
 }

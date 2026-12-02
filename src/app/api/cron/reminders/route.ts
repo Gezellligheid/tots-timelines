@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { adminDb } from "@/lib/server/admin";
 import { sendToUser } from "@/lib/server/push";
-import { sweepDueWrapped } from "@/lib/server/wrapped";
+import { sweepDueWrapped, sweepYearWrapped } from "@/lib/server/wrapped";
 
 export const dynamic = "force-dynamic";
 
@@ -58,6 +58,9 @@ export async function GET(req: Request) {
   const now = Date.now();
   // Wrapped periods last three months (and opening the app checks them too), so an hourly sweep is plenty
   const wrapped = new Date(now).getUTCMinutes() === 0 ? await sweepDueWrapped().catch(() => -1) : 0;
+  // New Year Wrapped: one daily slot (17:00 UTC) during the season, then a marker makes it a single read
+  const nowD = new Date(now);
+  const yearWrapped = nowD.getUTCHours() === 17 && nowD.getUTCMinutes() < 5 ? await sweepYearWrapped(now).catch(() => -1) : 0;
   const read = async (path: string) => (await db.doc(path).get()).data();
   const reminders = await cached("reminders", async () => (await db.collection("reminders").where("enabled", "==", true).get()).docs.map((d) => ({ id: d.id, data: d.data() })));
   let sent = 0;
@@ -115,5 +118,5 @@ export async function GET(req: Request) {
     Object.assign(r, due.mark);
     sent += n;
   }
-  return NextResponse.json({ checked: reminders.length, sent, wrapped });
+  return NextResponse.json({ checked: reminders.length, sent, wrapped, yearWrapped });
 }

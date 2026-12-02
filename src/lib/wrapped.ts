@@ -7,8 +7,30 @@ export const WRAPPED_STEP = 3;
 
 export const birthMidnight = (birthDate: string) => new Date(birthDate + "T00:00:00");
 
+/**
+ * The New Year Wrapped covers a calendar year and is identified by the year itself (n = 2026).
+ * Period numbers are multiples of 3 months, so the two can never collide.
+ */
+export const isYearN = (n: number) => n >= 1900;
+
+/** The New Year Wrapped is shown from 10 December until the end of January. */
+export const YEAR_WRAPPED_FROM = { month: 11, day: 10 }; // December 10
+export const YEAR_WRAPPED_UNTIL = { month: 0, day: 31 }; // January 31
+/** A year needs at least this many entries to be worth a Wrapped. */
+export const YEAR_MIN_LOGS = 60;
+
+/** The year whose New Year Wrapped is available right now, or null outside the season. */
+export function yearWrappedYear(now: number | Date = Date.now()): number | null {
+  const d = new Date(now);
+  const m = d.getMonth(), day = d.getDate();
+  if (m === YEAR_WRAPPED_FROM.month && day >= YEAR_WRAPPED_FROM.day) return d.getFullYear();
+  if (m === YEAR_WRAPPED_UNTIL.month && day <= YEAR_WRAPPED_UNTIL.day) return d.getFullYear() - 1;
+  return null;
+}
+
 export function periodBounds(birthDate: string, n: number) {
   const b = birthMidnight(birthDate);
+  if (isYearN(n)) return { from: Math.max(new Date(n, 0, 1).getTime(), b.getTime()), to: new Date(n + 1, 0, 1).getTime() };
   return { from: addMonths(b, n - WRAPPED_STEP).getTime(), to: addMonths(b, n).getTime() };
 }
 
@@ -41,6 +63,7 @@ export interface WrappedSummary {
   growth: { start?: GrowthPoint; end?: GrowthPoint };
   moments: { id: string; t: number; title?: string; milestone?: string; photoKey?: string; img?: string; note?: string }[];
   milestones: number;
+  monthly?: number[]; // New Year Wrapped only: entries per month, January to December
   createdAt: number;
 }
 
@@ -75,13 +98,15 @@ export function computeWrapped(all: EventDoc[], baby: Baby, n: number): WrappedS
   const g = events.filter((e) => e.type === "growth").sort((a, b) => a.start - b.start);
   const pt = (e: EventDoc): GrowthPoint => ({ t: e.start, weightG: e.data.weightG, lengthCm: e.data.lengthCm, headCm: e.data.headCm });
   let start: GrowthPoint | undefined = g[0] ? pt(g[0]) : undefined;
-  if (n === WRAPPED_STEP && (baby.birthWeightG || baby.birthLengthCm || baby.birthHeadCm)) {
+  const bornThisYear = isYearN(n) && parseInt(baby.birthDate.slice(0, 4), 10) === n;
+  if ((n === WRAPPED_STEP || bornThisYear) && (baby.birthWeightG || baby.birthLengthCm || baby.birthHeadCm)) {
     start = { t: birthMidnight(baby.birthDate).getTime(), weightG: baby.birthWeightG, lengthCm: baby.birthLengthCm, headCm: baby.birthHeadCm };
   }
   const lastG = g[g.length - 1];
   const end = lastG && (!start || lastG.start > start.t) ? pt(lastG) : undefined;
 
   const moments = events.filter((e) => e.type === "moment").sort((a, b) => a.start - b.start);
+  const monthly = isYearN(n) ? Array.from({ length: 12 }, (_, m) => events.filter((e) => new Date(e.start).getMonth() === m).length) : undefined;
 
   return strip({
     n,
@@ -103,6 +128,7 @@ export function computeWrapped(all: EventDoc[], baby: Baby, n: number): WrappedS
     growth: { start, end },
     moments: moments.slice(-20).map((e) => ({ id: e.id, t: e.start, title: e.data.title, milestone: e.data.milestone, photoKey: e.photoKey, note: e.note })),
     milestones: moments.filter((e) => e.data.milestone).length,
+    ...(monthly ? { monthly } : {}),
     createdAt: Date.now(),
   });
 }

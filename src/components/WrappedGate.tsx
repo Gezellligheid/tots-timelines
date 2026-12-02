@@ -11,19 +11,22 @@ import { useApp } from "@/providers/Providers";
 import { Icon } from "./Icon";
 import { EASE, RevealText } from "./motion";
 import { BabyAvatar } from "./ui";
-import { dueN, nextWrappedAt, wrappedKey } from "@/lib/wrapped";
+import { dueN, isYearN, nextWrappedAt, wrappedKey, yearWrappedYear } from "@/lib/wrapped";
 import { ACCENTS, type Baby } from "@/lib/types";
 
+/** What is waiting to be opened: the New Year Wrapped in its season, otherwise the latest three-month one. */
 export function useWrappedReady() {
   const { baby, userDoc } = useApp();
+  const unseen = (n: number) => !userDoc?.wrappedSeen?.[wrappedKey(baby!.id, n)];
+  const year = yearWrappedYear();
+  if (baby && year && baby.wrappedAvailable?.includes(year) && unseen(year)) return { ready: true, n: year, baby };
   const n = baby?.wrappedReadyN ?? 0;
-  const ready = !!(baby && n && !userDoc?.wrappedSeen?.[wrappedKey(baby.id, n)]);
-  return { ready, n, baby };
+  return { ready: !!(baby && n && unseen(n)), n, baby };
 }
 
 export function usePeriodLabel() {
   const t = useTranslations("wrapped");
-  return (n: number) => (n === 3 ? t("periodFirst", { n }) : t("periodRange", { from: n - 2, to: n }));
+  return (n: number) => (isYearN(n) ? t("periodYear", { year: n }) : n === 3 ? t("periodFirst", { n }) : t("periodRange", { from: n - 2, to: n }));
 }
 
 const SESSION_FLAG = "tt-wrapped-gate";
@@ -99,8 +102,17 @@ export function WrappedGate() {
       checked.current.add(key);
       api("/api/wrapped/check", { babyId: baby.id }).catch(() => checked.current.delete(key));
     }
+    // New Year season: ask whether this year has a Wrapped (once per app open, until it has one)
+    const year = yearWrappedYear();
+    if (year && !baby.wrappedAvailable?.includes(year)) {
+      const yk = `${baby.id}_y${year}`;
+      if (!checked.current.has(yk)) {
+        checked.current.add(yk);
+        api("/api/wrapped/year", { babyId: baby.id, year }).catch(() => checked.current.delete(yk));
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [baby?.id, baby?.birthDate, baby?.wrappedCheckedN, baby?.nextWrappedAt]);
+  }, [baby?.id, baby?.birthDate, baby?.wrappedCheckedN, baby?.nextWrappedAt, baby?.wrappedAvailable]);
 
   // Show the full-screen screen once per app open while a Wrapped is waiting
   useEffect(() => {

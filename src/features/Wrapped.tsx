@@ -11,9 +11,9 @@ import { CountUp, EASE, MaskReveal, RevealText } from "@/components/motion";
 import { BabyAvatar, PhotoImage } from "@/components/ui";
 import { useMomentTitleKey } from "@/components/MomentCard";
 import { usePeriodLabel } from "@/components/WrappedGate";
-import { computeWrapped, periodBounds, wrappedKey, type GrowthPoint, type WrappedSummary } from "@/lib/wrapped";
+import { computeWrapped, isYearN, periodBounds, wrappedKey, type GrowthPoint, type WrappedSummary } from "@/lib/wrapped";
 import { ageMonths, loadGrowth, percentileOf, sexKey, zScore, type GrowthMetric } from "@/lib/growth";
-import { fmtDur } from "@/lib/stats";
+import { DAY, fmtDur } from "@/lib/stats";
 import { ageText } from "@/lib/format";
 import { fmtLength, fmtWeight } from "@/lib/units";
 import type { AccentName, Baby, EventDoc, Units } from "@/lib/types";
@@ -59,9 +59,9 @@ function Intro({ s, baby, n }: { s: WrappedSummary; baby: Baby; n: number }) {
       <MaskReveal className="mb-8 w-fit" origin="50% 50%" duration={1.1}>
         <div className="rounded-full bg-surface p-2 shadow-[var(--shadow)]"><BabyAvatar photoKey={baby.photoKey} color={baby.color} size={150} /></div>
       </MaskReveal>
-      <Kicker>{t("introTag")}</Kicker>
+      <Kicker>{isYearN(n) ? t("introTagYear") : t("introTag")}</Kicker>
       <h1 className="text-[44px] font-extrabold leading-[1.05] tracking-tight">
-        <RevealText text={n === 3 ? t("introFirst", { name: baby.name, n }) : t("introRange", { name: baby.name, from: n - 2, to: n })} delay={0.35} />
+        <RevealText text={isYearN(n) ? t("introYear", { name: baby.name, year: n }) : n === 3 ? t("introFirst", { name: baby.name, n }) : t("introRange", { name: baby.name, from: n - 2, to: n })} delay={0.35} />
       </h1>
       <Line delay={1.1} className="!text-base !font-semibold opacity-70">{fmt(s.from)} – {fmt(s.to - 1)}</Line>
     </Stage>
@@ -76,6 +76,30 @@ function Logs({ s }: { s: WrappedSummary }) {
       <Big value={s.logs} />
       <Line>{t("logsUnit", { days: s.days })}</Line>
       <Line delay={1.1} className="!text-base !font-semibold opacity-60">{t("logsFoot")}</Line>
+    </Stage>
+  );
+}
+
+/** New Year Wrapped only: entries per month, with the busiest one picked out. */
+function Months({ s }: { s: WrappedSummary }) {
+  const t = useTranslations("wrapped");
+  const locale = useLocale();
+  const m = s.monthly ?? [];
+  const max = Math.max(1, ...m);
+  const best = m.indexOf(Math.max(...m));
+  const name = (i: number, style: "long" | "narrow") => new Date(2000, i, 1).toLocaleDateString(locale, { month: style });
+  return (
+    <Stage tone="mint">
+      <Kicker icon="timeline">{t("monthsTitle")}</Kicker>
+      <h2 className="text-[34px] font-extrabold leading-[1.1] tracking-tight"><RevealText text={t("monthsBusiest", { month: name(best, "long"), n: m[best] })} delay={0.2} /></h2>
+      <div className="mt-8 flex h-44 items-end gap-1.5">
+        {m.map((v, i) => (
+          <div key={i} className="flex flex-1 flex-col items-center justify-end gap-1.5">
+            <motion.span className={`w-full rounded-[10px] ${i === best ? "bg-ink" : "bg-surface/70"}`} style={{ height: v ? Math.max(6, (v / max) * 140) : 0 }} initial={{ clipPath: "inset(100% 0 0 0 round 10px)" }} animate={{ clipPath: "inset(0% 0 0 0 round 10px)" }} transition={{ delay: 0.7 + i * 0.07, duration: 0.7, ease: EASE }} />
+            <span className="text-[10px] font-extrabold uppercase opacity-60">{name(i, "narrow")}</span>
+          </div>
+        ))}
+      </div>
     </Stage>
   );
 }
@@ -350,8 +374,8 @@ function Outro({ baby, n, onDone, onReplay }: { baby: Baby; n: number; onDone: (
       <MaskReveal className="mb-8 w-fit" duration={1}>
         <span className="grid h-28 w-28 place-items-center rounded-full bg-surface text-butter-ink"><Icon name="heart" size={60} /></span>
       </MaskReveal>
-      <h1 className="text-[40px] font-extrabold leading-[1.05] tracking-tight"><RevealText text={t("outroTitle")} delay={0.3} /></h1>
-      <Line delay={0.9} className="!text-base !font-semibold opacity-70">{t("outroBody", { name: baby.name, n: n + 3 })}</Line>
+      <h1 className="text-[40px] font-extrabold leading-[1.05] tracking-tight"><RevealText text={isYearN(n) ? t("outroTitleYear") : t("outroTitle")} delay={0.3} /></h1>
+      <Line delay={0.9} className="!text-base !font-semibold opacity-70">{isYearN(n) ? t("outroBodyYear", { name: baby.name, year: n + 1 }) : t("outroBody", { name: baby.name, n: n + 3 })}</Line>
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.2 }} className="mt-8 space-y-2" onClick={(e) => e.stopPropagation()}>
         <button className="pill-btn w-full" onClick={onDone}>{t("done")}</button>
         <button className="h-12 w-full text-[15px] font-bold opacity-70" onClick={onReplay}>{t("replay")}</button>
@@ -391,8 +415,13 @@ export function WrappedStory({ n, demo }: { n: number; demo?: WrappedSummary }) 
     (async () => {
       const ref = doc(db, "babies", baby.id, "wraps", String(n));
       const snap = await getDoc(ref);
-      if (snap.exists()) return live && setSummary(snap.data() as WrappedSummary);
       const { from, to } = periodBounds(baby.birthDate, n);
+      if (snap.exists()) {
+        const saved = snap.data() as WrappedSummary;
+        // A year opened before it ended is worked out again once, from the last day on, so December is included
+        const stale = isYearN(n) && Date.now() >= to - DAY && (saved.createdAt ?? 0) < to - DAY;
+        if (!stale) return live && setSummary(saved);
+      }
       const qs = await getDocs(query(collection(db, "babies", baby.id, "events"), where("start", ">=", from), where("start", "<", to), orderBy("start")));
       const events = qs.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<EventDoc, "id">) }));
       const s = computeWrapped(events, baby, n);
@@ -415,6 +444,7 @@ export function WrappedStory({ n, demo }: { n: number; demo?: WrappedSummary }) 
     if (!summary || !baby) return [];
     const list: { id: string; node: React.ReactNode }[] = [{ id: "intro", node: <Intro s={summary} baby={baby} n={n} /> }];
     list.push({ id: "logs", node: <Logs s={summary} /> });
+    if (isYearN(n) && (summary.monthly ?? []).filter((v) => v > 0).length >= 2) list.push({ id: "months", node: <Months s={summary} /> });
     if (summary.feeds.count) list.push({ id: "feed", node: <Feed s={summary} /> });
     if (summary.diapers.total) list.push({ id: "diapers", node: <Diapers s={summary} /> });
     if (summary.sleep.totalH > 1) list.push({ id: "sleep", node: <Sleep s={summary} /> });

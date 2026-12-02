@@ -48,6 +48,7 @@ export interface Baby {
   wrappedReadyN?: number;
   wrappedAvailable?: number[];
   wrappedPushedN?: number;
+  yearWrappedPushed?: number; // the calendar year whose New Year Wrapped was announced
 }
 
 export type EventType = "feed" | "sleep" | "diaper" | "growth" | "moment" | "temperature" | "supplement";

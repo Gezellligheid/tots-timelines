@@ -461,7 +461,8 @@
     "vaccineReminder": "Vaccination reminders",
     "vaccineReminderHint": "A reminder a week before each vaccination is due.",
     "weeklyReminder": "Weekly recap (Sunday evening)",
-    "weeklyHint": "Every Sunday at 19:00, with the numbers of the past 7 days."
+    "weeklyHint": "Every Sunday at 19:00, with the numbers of the past 7 days.",
+    "wrappedYear": "{year} in review"
   },
   "join": {
     "title": "Joining…",
@@ -573,7 +574,14 @@
     "done": "Done",
     "replay": "Watch again",
     "momentsKeep": "moments worth keeping",
-    "milestonesLead": "Little firsts you'll never forget"
+    "milestonesLead": "Little firsts you'll never forget",
+    "periodYear": "Your {year} in numbers",
+    "introYear": "{name}'s {year}",
+    "introTagYear": "New Year Wrapped",
+    "monthsTitle": "Month by month",
+    "monthsBusiest": "{month} was your busiest month, with {n} entries",
+    "outroTitleYear": "Happy New Year!",
+    "outroBodyYear": "Here's to {year} with {name}."
   },
   "feedReminder": {
     "title": "Remind you for the next feed?",
