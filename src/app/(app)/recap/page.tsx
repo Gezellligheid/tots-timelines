@@ -1,5 +1,5 @@
 "use client";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
@@ -49,6 +49,11 @@ export default function RecapPage() {
   const units = userDoc?.units ?? "metric";
   const imp = units === "imperial";
   const r = useMemo(() => computeRecap(events, growth, moments, now), [events, growth, moments, now]);
+  // having looked at a recap counts as the one-time introduction
+  useEffect(() => {
+    if (!baby) return;
+    try { localStorage.setItem(`tt-recap-intro-${baby.id}`, "1"); } catch {}
+  }, [baby]);
   if (!baby) return null;
 
   const day = (k: number, long = false) => new Date(k).toLocaleDateString(locale, { weekday: long ? "long" : "short" });

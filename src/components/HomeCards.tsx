@@ -24,10 +24,10 @@ function useDismissed(key: string) {
   return [hidden, hide] as const;
 }
 
-function CardShell({ href, tone, icon, title, sub, onClose }: { href: string; tone: "blush" | "butter" | "sky" | "mint"; icon: "heart" | "chart"; title: string; sub?: string; onClose: () => void }) {
+function CardShell({ href, tone, icon, title, sub, onClose, onOpen }: { href: string; tone: "blush" | "butter" | "sky" | "mint"; icon: "heart" | "chart"; title: string; sub?: string; onClose: () => void; onOpen?: () => void }) {
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: EASE }} className="relative">
-      <Link href={href} className={`flex items-center gap-3 rounded-[24px] bg-${tone} p-3 pr-11`}>
+      <Link href={href} onClick={onOpen} className={`flex items-center gap-3 rounded-[24px] bg-${tone} p-3 pr-11`}>
         <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-full bg-surface text-${tone}-ink`}><Icon name={icon} size={24} /></span>
         <span className="min-w-0 flex-1">
           <span className="block font-extrabold leading-snug">{title}</span>
@@ -66,15 +66,24 @@ export function VaccineCard() {
   );
 }
 
-/** Sunday and Monday: the last seven days are ready to look at. */
+/**
+ * Sunday and Monday: the last seven days are ready to look at.
+ * Also once, on any day, for everyone who has already been logging: so there is something to see the first time.
+ */
 export function RecapCard() {
   const t = useTranslations("recap");
   const { baby, events } = useApp();
   const now = useNow(true, 3600000);
   const weekday = new Date(now).getDay();
   const monday = startOfDay(now) - ((weekday + 6) % 7) * DAY;
-  const [hidden, hide] = useDismissed(baby ? `tt-recap-${baby.id}-${dayKey(monday)}` : "");
+  const [weekHidden, hideWeek] = useDismissed(baby ? `tt-recap-${baby.id}-${dayKey(monday)}` : "");
+  const [introHidden, hideIntro] = useDismissed(baby ? `tt-recap-intro-${baby.id}` : "");
   const enough = useMemo(() => events.filter((e) => e.start >= now - 7 * DAY).length >= 10, [events, now]);
-  if (!baby || hidden || !enough || (weekday !== 0 && weekday !== 1)) return null;
-  return <CardShell href="/recap" tone="mint" icon="chart" title={t("cardTitle", { name: baby.name })} sub={t("cardSub")} onClose={hide} />;
+  const weekly = (weekday === 0 || weekday === 1) && !weekHidden;
+  if (!baby || !enough || !(weekly || !introHidden)) return null;
+  const done = () => {
+    hideWeek();
+    hideIntro();
+  };
+  return <CardShell href="/recap" tone="mint" icon="chart" title={t("cardTitle", { name: baby.name })} sub={t("cardSub")} onClose={done} onOpen={done} />;
 }
