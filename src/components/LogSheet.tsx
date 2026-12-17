@@ -2,11 +2,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { motion, AnimatePresence } from "framer-motion";
-import { Sheet, Chip } from "./ui";
+import { Sheet, Chip, PhotoImage } from "./ui";
 import { Icon } from "./Icon";
 import { ChoiceCard, LengthInput, Stepper, WeightInput } from "./forms";
 import { useApp } from "@/providers/Providers";
-import { addEvent, removeEvent } from "@/lib/data";
+import { addEvent, removeEvent, updateEvent } from "@/lib/data";
 import { queuePhotoForLater, uploadPhoto } from "@/lib/media";
 import { isOnline } from "@/lib/net";
 import { MILESTONES } from "@/lib/milestones";
@@ -19,7 +19,7 @@ import { DateTimeField } from "./DatePicker";
 import { MIN, fmtAgo } from "@/lib/stats";
 import { mlToOz } from "@/lib/units";
 import { loadGrowth, ageMonths, percentileOf, sexKey, zScore, type GrowthMetric } from "@/lib/growth";
-import type { EventData, EventType } from "@/lib/types";
+import type { EventData, EventDoc, EventType } from "@/lib/types";
 
 type Method = NonNullable<EventData["method"]>;
 
@@ -36,17 +36,30 @@ export function LogSheet({ type, origin, onClose }: { type: EventType | null; or
   );
 }
 
-function Body({ type, onClose }: { type: EventType; onClose: () => void }) {
+/** The same form as logging, filled in with an existing entry. Saving replaces it. */
+export function EditSheet({ event, onClose, onSaved }: { event: EventDoc | null; onClose: () => void; onSaved?: (e: EventDoc) => void }) {
+  const [shown, setShown] = useState<EventDoc | null>(null);
+  useEffect(() => {
+    if (event) setShown(event);
+  }, [event]);
+  return (
+    <Sheet open={!!event} onClose={onClose} title={shown?.type}>
+      {event && <Body key={event.id} type={event.type} edit={event} onClose={onClose} onSaved={onSaved} />}
+    </Sheet>
+  );
+}
+
+function Body({ type, onClose, edit, onSaved }: { type: EventType; onClose: () => void; edit?: EventDoc; onSaved?: (e: EventDoc) => void }) {
   const t = useTranslations("log");
   const tc = useTranslations("common");
   const tm = useTranslations("moments");
   const { baby, userDoc, toast, moments, events } = useApp();
   const units = userDoc?.units ?? "metric";
   const meta = TYPE_META[type];
-  const [when, setWhen] = useState(() => Date.now());
+  const [when, setWhen] = useState(() => edit?.start ?? Date.now());
   const [touched, setTouched] = useState(false);
-  const [quick, setQuick] = useState<number | null>(0); // which time shortcut is selected (0 = now), null = custom time
-  const [note, setNote] = useState("");
+  const [quick, setQuick] = useState<number | null>(edit ? null : 0); // which time shortcut is selected (0 = now), null = custom time
+  const [note, setNote] = useState(edit?.note ?? "");
 
   // "same as last time": the most recent bottle and diaper
   const lastBottle = useMemo(() => events.filter((e) => e.type === "feed" && e.data.method === "bottle" && e.data.ml).sort((a, b) => b.start - a.start)[0], [events]);
@@ -61,56 +74,60 @@ function Body({ type, onClose }: { type: EventType; onClose: () => void }) {
       default: return ["breast", "bottle", "pump"];
     }
   }, [baby?.feedingType]);
-  const [method, setMethod] = useState<Method>(methods[0]);
+  const [method, setMethod] = useState<Method>(edit?.data.method ?? methods[0]);
   // breast: suggest the side opposite to the last one
   const lastSide = useMemo(
     () => events.filter((e) => e.type === "feed" && e.data.method === "breast" && (e.data.side === "left" || e.data.side === "right")).sort((a, b) => b.start - a.start)[0]?.data.side as "left" | "right" | undefined,
     [events],
   );
   const suggestedSide: "left" | "right" = lastSide === "left" ? "right" : "left";
-  const [side, setSide] = useState<"left" | "right" | "both">(suggestedSide);
-  const [ml, setMl] = useState(lastBottle?.data.ml ?? 90);
-  const [milk, setMilk] = useState<"breast" | "formula">(lastBottle?.data.milk ?? (baby?.feedingType === "bottle" ? "formula" : "breast"));
-  const [food, setFood] = useState("");
-  const [dur, setDur] = useState(15);
+  const [side, setSide] = useState<"left" | "right" | "both">(edit?.data.side ?? suggestedSide);
+  const [ml, setMl] = useState(edit?.data.ml ?? lastBottle?.data.ml ?? 90);
+  const [milk, setMilk] = useState<"breast" | "formula">(edit?.data.milk ?? lastBottle?.data.milk ?? (baby?.feedingType === "bottle" ? "formula" : "breast"));
+  const [food, setFood] = useState(edit?.data.food ?? "");
+  // a breast feed whose timer is still running keeps running; otherwise the duration can be changed
+  const running = !!edit && edit.type === "feed" && edit.data.method === "breast" && edit.end == null;
+  const [dur, setDur] = useState(edit?.end ? Math.min(90, Math.max(1, Math.round((edit.end - edit.start) / MIN))) : 15);
 
   // sleep
   const hour = new Date().getHours();
-  const [kind, setKind] = useState<"nap" | "night">(hour >= 19 || hour < 6 ? "night" : "nap");
-  const [sleepEnd, setSleepEnd] = useState<number | null>(null);
+  const [kind, setKind] = useState<"nap" | "night">(edit?.data.kind === "nap" || edit?.data.kind === "night" ? edit.data.kind : hour >= 19 || hour < 6 ? "night" : "nap");
+  const [sleepEnd, setSleepEnd] = useState<number | null>(edit?.end ?? null);
 
   // diaper
-  const [dkind, setDkind] = useState<"wet" | "dirty" | "mixed" | null>(null);
-  const [stool, setStool] = useState<string | undefined>();
+  const [dkind, setDkind] = useState<"wet" | "dirty" | "mixed" | null>((edit?.data.kind as "wet" | "dirty" | "mixed" | undefined) ?? null);
+  const [stool, setStool] = useState<string | undefined>(edit?.data.color);
 
   // growth
-  const [wG, setWG] = useState<number | undefined>();
-  const [lCm, setLCm] = useState<number | undefined>();
-  const [hCm, setHCm] = useState<number | undefined>();
+  const [wG, setWG] = useState<number | undefined>(edit?.data.weightG);
+  const [lCm, setLCm] = useState<number | undefined>(edit?.data.lengthCm);
+  const [hCm, setHCm] = useState<number | undefined>(edit?.data.headCm);
   const [pcts, setPcts] = useState<Partial<Record<GrowthMetric, number>>>({});
 
   // temperature
-  const [tempC, setTempC] = useState<number | undefined>();
-  const [tempMethod, setTempMethod] = useState<"forehead" | "ear" | "armpit" | "rectal">("forehead");
+  const [tempC, setTempC] = useState<number | undefined>(edit?.data.tempC);
+  const [tempMethod, setTempMethod] = useState<"forehead" | "ear" | "armpit" | "rectal">(edit?.data.tempMethod ?? "forehead");
 
   // moment
-  const [mmode, setMmode] = useState<"milestone" | "memory">("milestone");
-  const [msKey, setMsKey] = useState<string | null>(null);
-  const [mTitle, setMTitle] = useState("");
+  const [mmode, setMmode] = useState<"milestone" | "memory">(edit?.data.kind === "memory" ? "memory" : "milestone");
+  const [msKey, setMsKey] = useState<string | null>(edit?.data.milestone ?? null);
+  const [mTitle, setMTitle] = useState(edit?.data.title ?? "");
   const [showAll, setShowAll] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [shared, setShared] = useState(false);
+  const [shared, setShared] = useState(!!edit?.data.shared);
+  const [keepPhoto, setKeepPhoto] = useState(!!edit?.photoKey || !!edit?.photoPending); // the photo already on the entry
   const sorted = useMemo(() => {
-    const done = new Set(moments.map((m) => m.data.milestone).filter(Boolean));
+    const done = new Set(moments.filter((m) => m.id !== edit?.id).map((m) => m.data.milestone).filter(Boolean));
     const age = baby ? ageMonths(baby.birthDate, Date.now(), baby.gestationWeeks) : 0;
     return MILESTONES.filter((m) => !done.has(m.key)).sort((a, b) => Math.abs(a.month - age) - Math.abs(b.month - age));
-  }, [moments, baby]);
+  }, [moments, baby, edit?.id]);
   const suggestions = showAll ? sorted : sorted.slice(0, 6);
   const pickPhoto = (f?: File | null) => {
     if (!f) return;
     setFile(f);
+    setKeepPhoto(false);
     setPreview((old) => {
       if (old) URL.revokeObjectURL(old);
       return URL.createObjectURL(f);
@@ -137,18 +154,32 @@ function Body({ type, onClose }: { type: EventType; onClose: () => void }) {
 
   if (!baby) return null;
   const done = () => {
-    toast(t("saved"));
+    toast(edit ? t("updated") : t("saved"));
     onClose();
+  };
+  /** Adds a new entry, or (when editing) replaces the one being edited. */
+  const save = (ev: Parameters<typeof addEvent>[1]) => {
+    if (!edit) return addEvent(baby.id, ev);
+    const full = { ...ev, photoKey: ev.photoKey ?? (keepPhoto ? edit.photoKey : undefined), photoPending: ev.photoPending ?? (keepPhoto && !ev.photoKey ? edit.photoPending : undefined) };
+    // "last fed" follows the newest bottle/breast feed, which may now be a different one
+    let lastFeedAt: number | undefined;
+    if (ev.type === "feed" && ev.data.method !== "pump") {
+      const others = events.filter((x) => x.type === "feed" && x.data.method !== "pump" && x.id !== edit.id && x.start <= Date.now() + MIN).map((x) => x.end ?? x.start);
+      lastFeedAt = Math.max(ev.end ?? ev.start, ...others);
+    }
+    updateEvent(baby.id, edit.id, full, lastFeedAt);
+    onSaved?.({ ...edit, ...full, end: full.end ?? null, note: full.note, updatedAt: Date.now() });
+    return edit.id;
   };
   const trimNote = note.trim() || undefined;
 
   const saveFeed = (timer: boolean) => {
     if (method === "breast") {
-      if (timer) addEvent(baby.id, { type: "feed", start: Date.now(), end: null, data: { method, side }, note: trimNote });
-      else addEvent(baby.id, { type: "feed", start: when, end: when + dur * MIN, data: { method, side }, note: trimNote });
-    } else if (method === "bottle") addEvent(baby.id, { type: "feed", start: when, end: when, data: { method, ml, milk }, note: trimNote });
-    else if (method === "pump") addEvent(baby.id, { type: "feed", start: when, end: when, data: { method, ml, side }, note: trimNote });
-    else addEvent(baby.id, { type: "feed", start: when, end: when, data: { method, food: food.trim() || undefined }, note: trimNote });
+      if (timer) save({ type: "feed", start: Date.now(), end: null, data: { method, side }, note: trimNote });
+      else save({ type: "feed", start: when, end: running ? null : when + dur * MIN, data: { method, side }, note: trimNote });
+    } else if (method === "bottle") save({ type: "feed", start: when, end: when, data: { method, ml, milk }, note: trimNote });
+    else if (method === "pump") save({ type: "feed", start: when, end: when, data: { method, ml, side }, note: trimNote });
+    else save({ type: "feed", start: when, end: when, data: { method, food: food.trim() || undefined }, note: trimNote });
     done();
   };
   // one tap: log it again, right now, exactly as last time (with an undo)
@@ -165,30 +196,30 @@ function Body({ type, onClose }: { type: EventType; onClose: () => void }) {
     onClose();
   };
   const saveSleep = (timer: boolean) => {
-    if (timer) addEvent(baby.id, { type: "sleep", start: Date.now(), end: null, data: { kind } , note: trimNote });
-    else addEvent(baby.id, { type: "sleep", start: when, end: sleepEnd ?? null, data: { kind }, note: trimNote });
+    if (timer) save({ type: "sleep", start: Date.now(), end: null, data: { kind } , note: trimNote });
+    else save({ type: "sleep", start: when, end: sleepEnd ?? null, data: { kind }, note: trimNote });
     done();
   };
   const saveDiaper = (k: "wet" | "dirty" | "mixed") => {
-    addEvent(baby.id, { type: "diaper", start: when, end: when, data: { kind: k, color: k === "wet" ? undefined : stool }, note: trimNote });
+    save({ type: "diaper", start: when, end: when, data: { kind: k, color: k === "wet" ? undefined : stool }, note: trimNote });
     done();
   };
   const saveGrowth = () => {
     if (!wG && !lCm && !hCm) return toast(t("needOne"));
-    addEvent(baby.id, { type: "growth", start: when, end: when, data: { weightG: wG, lengthCm: lCm, headCm: hCm }, note: trimNote });
+    save({ type: "growth", start: when, end: when, data: { weightG: wG, lengthCm: lCm, headCm: hCm }, note: trimNote });
     done();
   };
 
   const saveTemp = () => {
     if (tempC == null) return toast(t("tempNeed"));
-    addEvent(baby.id, { type: "temperature", start: when, end: when, data: { tempC, tempMethod }, note: trimNote });
+    save({ type: "temperature", start: when, end: when, data: { tempC, tempMethod }, note: trimNote });
     done();
   };
 
   const saveMoment = async () => {
     const isMs = mmode === "milestone";
     const title = mTitle.trim();
-    if (isMs ? !msKey && !title : !title && !note.trim() && !file) return toast(tm("need"));
+    if (isMs ? !msKey && !title : !title && !note.trim() && !file && !keepPhoto) return toast(tm("need"));
     setBusy(true);
     try {
       let photoKey: string | undefined;
@@ -202,7 +233,7 @@ function Body({ type, onClose }: { type: EventType; onClose: () => void }) {
           }
         } else later = true;
       }
-      const eventId = addEvent(baby.id, {
+      const eventId = save({
         type: "moment",
         start: when,
         end: when,
@@ -254,7 +285,7 @@ function Body({ type, onClose }: { type: EventType; onClose: () => void }) {
 
       {type === "feed" && (
         <>
-          {lastBottle && (
+          {lastBottle && !edit && (
             <button type="button" className="flex w-full items-center gap-3 rounded-[24px] bg-butter p-3 pr-4 text-left active:scale-[0.99]" onClick={() => repeat("feed")}>
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface text-butter-ink"><Icon name="swap" size={22} /></span>
               <span className="min-w-0 flex-1">
@@ -294,21 +325,21 @@ function Body({ type, onClose }: { type: EventType; onClose: () => void }) {
             </div>
           )}
           {method === "solid" && <input className="field !py-3 !text-base" placeholder={t("foodPh")} value={food} onChange={(e) => setFood(e.target.value)} />}
-          {method === "breast" && (
+          {method === "breast" && !edit && (
             <button className="pill-btn w-full" onClick={() => saveFeed(true)}>
               <Icon name="timeline" size={22} /> {t("startTimer")}
             </button>
           )}
-          {method === "breast" && <p className="text-center text-sm font-semibold text-soft">{t("orManual")}</p>}
+          {method === "breast" && !edit && <p className="text-center text-sm font-semibold text-soft">{t("orManual")}</p>}
           {timePicker}
-          {method === "breast" && (
+          {method === "breast" && !running && (
             <div>
               <p className="mb-2 px-1 text-sm font-bold text-soft">{t("duration")}</p>
               <Stepper value={dur} min={1} max={90} step={1} onChange={setDur} format={(v) => t("minutes", { m: v })} />
             </div>
           )}
           {noteField}
-          <button className={method === "breast" ? "ghost-btn w-full" : "pill-btn w-full"} onClick={() => saveFeed(false)}>{tc("save")}</button>
+          <button className={method === "breast" && !edit ? "ghost-btn w-full" : "pill-btn w-full"} onClick={() => saveFeed(false)}>{tc("save")}</button>
         </>
       )}
 
@@ -318,23 +349,27 @@ function Body({ type, onClose }: { type: EventType; onClose: () => void }) {
             <Chip active={kind === "nap"} onClick={() => setKind("nap")}>{t("nap")}</Chip>
             <Chip active={kind === "night"} onClick={() => setKind("night")}>{t("night")}</Chip>
           </div>
-          <button className="pill-btn w-full" onClick={() => saveSleep(true)}>
-            <Icon name="moon" size={22} /> {t("startSleep")}
-          </button>
-          <p className="text-center text-sm font-semibold text-soft">{t("orManual")}</p>
+          {!edit && (
+            <>
+              <button className="pill-btn w-full" onClick={() => saveSleep(true)}>
+                <Icon name="moon" size={22} /> {t("startSleep")}
+              </button>
+              <p className="text-center text-sm font-semibold text-soft">{t("orManual")}</p>
+            </>
+          )}
           {timePicker}
           <div>
             <p className="mb-2 px-1 text-sm font-bold text-soft">{t("to")}</p>
             <DateTimeField value={sleepEnd} clearable placeholder={t("ongoing")} onChange={setSleepEnd} />
           </div>
           {noteField}
-          <button className="ghost-btn w-full" disabled={!!sleepEnd && sleepEnd <= when} onClick={() => saveSleep(false)}>{tc("save")}</button>
+          <button className={edit ? "pill-btn w-full" : "ghost-btn w-full"} disabled={!!sleepEnd && sleepEnd <= when} onClick={() => saveSleep(false)}>{tc("save")}</button>
         </>
       )}
 
       {type === "diaper" && (
         <>
-          {lastDiaper && (
+          {lastDiaper && !edit && (
             <button type="button" className="flex w-full items-center gap-3 rounded-[24px] bg-lavender p-3 pr-4 text-left active:scale-[0.99]" onClick={() => repeat("diaper")}>
               <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-surface text-lavender-ink"><Icon name="swap" size={22} /></span>
               <span className="min-w-0 flex-1">
@@ -378,9 +413,9 @@ function Body({ type, onClose }: { type: EventType; onClose: () => void }) {
       {type === "growth" && (
         <>
           {([
-            ["weight", <WeightInput key="w" units={units} onChange={setWG} />],
-            ["length", <LengthInput key="l" units={units} kind="length" onChange={setLCm} />],
-            ["head", <LengthInput key="h" units={units} kind="head" onChange={setHCm} />],
+            ["weight", <WeightInput key="w" units={units} valueG={edit?.data.weightG} onChange={setWG} />],
+            ["length", <LengthInput key="l" units={units} kind="length" valueCm={edit?.data.lengthCm} onChange={setLCm} />],
+            ["head", <LengthInput key="h" units={units} kind="head" valueCm={edit?.data.headCm} onChange={setHCm} />],
           ] as [GrowthMetric, React.ReactNode][]).map(([m, input]) => (
             <div key={m}>
               <div className="mb-2 flex items-center justify-between px-1">
@@ -437,6 +472,12 @@ function Body({ type, onClose }: { type: EventType; onClose: () => void }) {
           <textarea className="field !py-3 !text-base min-h-[96px] resize-none" placeholder={tm("notePh")} value={note} onChange={(e) => setNote(e.target.value)} />
           <div>
             <p className="mb-2 px-1 text-sm font-bold text-soft">{tm("photo")}</p>
+            {keepPhoto && !preview && edit?.photoKey && (
+              <div className="relative mb-3 overflow-hidden rounded-[24px]">
+                <PhotoImage photoKey={edit.photoKey} className="aspect-[4/3] w-full" />
+                <button type="button" aria-label="Remove" className="glass-btn absolute right-3 top-3" onClick={() => setKeepPhoto(false)}><Icon name="close" size={18} /></button>
+              </div>
+            )}
             {preview && (
               <div className="relative mb-3 overflow-hidden rounded-[24px]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}

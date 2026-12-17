@@ -8,6 +8,7 @@ import { useApp } from "@/providers/Providers";
 import { Chip, Sheet } from "@/components/ui";
 import { EventRow } from "@/components/EventRow";
 import { Icon } from "@/components/Icon";
+import { EditSheet } from "@/components/LogSheet";
 import { MomentCard } from "@/components/MomentCard";
 import { EASE, RevealText } from "@/components/motion";
 import { patchEvent, removeEvent, restoreEvent } from "@/lib/data";
@@ -44,6 +45,7 @@ export default function TimelinePage() {
   const { baby, events, growth, moments, userDoc, toast, eventsReady } = useApp();
   const [filter, setFilter] = useState<Filter>("all");
   const [sel, setSel] = useState<EventDoc | null>(null);
+  const [editing, setEditing] = useState<EventDoc | null>(null);
   const units = userDoc?.units ?? "metric";
 
   // paging
@@ -199,6 +201,9 @@ export default function TimelinePage() {
                 />
               </div>
             )}
+            {sel.type !== "supplement" && (
+              <button className="pill-btn w-full" onClick={() => { setEditing(sel); setSel(null); }}><Icon name="edit" size={20} />{tc("edit")}</button>
+            )}
             <p className="text-center font-semibold">{t("deleteQ")}</p>
             <div className="flex gap-3">
               <button className="ghost-btn flex-1" onClick={() => setSel(null)}>{tc("cancel")}</button>
@@ -207,6 +212,8 @@ export default function TimelinePage() {
           </div>
         )}
       </Sheet>
+
+      <EditSheet event={editing} onClose={() => setEditing(null)} onSaved={(e) => setOlder((prev) => prev.map((x) => (x.id === e.id ? e : x)))} />
     </div>
   );
 }

@@ -285,7 +285,8 @@
     "sharedToggle": "Show on the family page",
     "vitaminDefault": "Vitamin D",
     "repeat": "Same as last time",
-    "repeatAgo": "{ago} ago"
+    "repeatAgo": "{ago} ago",
+    "updated": "Updated"
   },
   "timeline": {
     "title": "Timeline",

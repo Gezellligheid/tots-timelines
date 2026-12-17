@@ -23,6 +23,20 @@ export function patchEvent(babyId: string, id: string, patch: Partial<NewEvent>,
   if (patch.end && type === "feed") void updateDoc(doc(db, "babies", babyId), { lastFeedAt: patch.end }).catch(() => {});
 }
 
+/** Replaces what an entry says (time, details, note, photo) with an edited version. Who logged it stays the same. */
+export function updateEvent(babyId: string, id: string, next: NewEvent, lastFeedAt?: number) {
+  void updateDoc(doc(db, "babies", babyId, "events", id), {
+    start: next.start,
+    end: next.end ?? null,
+    data: next.data,
+    note: next.note ?? deleteField(),
+    photoKey: next.photoKey ?? deleteField(),
+    photoPending: next.photoPending ? true : deleteField(),
+    updatedAt: Date.now(),
+  });
+  if (lastFeedAt != null) void updateDoc(doc(db, "babies", babyId), { lastFeedAt }).catch(() => {});
+}
+
 export function removeEvent(babyId: string, id: string, type?: EventType) {
   void deleteDoc(doc(db, "babies", babyId, "events", id));
   // undoing today's vitamin must not leave "given today" behind (the daily reminder checks it)

@@ -285,7 +285,8 @@
     "sharedToggle": "Tonen op de familiepagina",
     "vitaminDefault": "Vitamine D",
     "repeat": "Zoals de vorige keer",
-    "repeatAgo": "{ago} geleden"
+    "repeatAgo": "{ago} geleden",
+    "updated": "Aangepast"
   },
   "timeline": {
     "title": "Tijdlijn",
